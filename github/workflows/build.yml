@@ -1,0 +1,51 @@
+name: build-bezar
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip -oq BEZAR_Project.zip -d _src
+          echo "APP=$GITHUB_WORKSPACE/_src/BEZAR_Project/app" >> $GITHUB_ENV
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Flutter
+        working-directory: ${{ env.APP }}
+        run: |
+          flutter create . --platforms=web --org com.bezar --project-name bezar
+          flutter pub get
+
+      - name: Build Web
+        working-directory: ${{ env.APP }}
+        run: |
+          flutter build web --release --base-href "/bezar-app/"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.APP }}/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
